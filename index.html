@@ -1715,7 +1715,7 @@
 			l_jump: "Fénysorompó + Hang", l_strips: "Hosszanti LED csíkok", l_tris: "Középső 3D Háromszögek", l_water: "Vízfüggöny vetítéssel",
 			l_tcirc: "Kanyar: Körök", l_tdrop: "Kanyar: Vízcseppek", l_blacklight: "Kanyar: Blacklight (Fekete fény)", l_zig: "Tető: Cikkcakk vonal", l_disp: "Kerek LED kijelzők",
 			l_drings: "Daylight: Fénygyűrűk", l_dhalf: "Daylight: Fél fénygyűrűk", l_dstars: "Daylight: Nagy csillagok", l_ddots: "Daylight: Nagy pöttyök", l_dtop: "Daylight: Mennyezeti pöttyök",
-			l_ftun: "Futurisztikus Alagút (Full LED cső)", l_cust: "Egyéni textúra", l_text: "Világító felirat (szöveg)", l_tunrings: "RGB LED Gyűrűk", l_srings: "Csillagos gyűrűk", l_dark: "Sötét",
+			l_ftun: "Futurisztikus Alagút (Full LED cső)", l_cust: "Egyéni textúra", l_text: "Világító felirat (szöveg)", l_tunrings: "RGB LED Gyűrűk", l_srings: "Csillagos gyűrűk", l_dark: "Sötét", l_complex: "Komplex: Gyűrűk + Csillag Kijelzők (Negyedes)",
 			topDotsLanes: "Mennyezeti pöttyök", lanesNum: "Sávok száma (1-5)",
 			dispSettings: "LED Kijelző Beállítások", pattern: "Minta", p_all: "Helyfüggő (Vegyes)", p_cycle: "Időbeli váltakozás (ÚJ)", p_smile: "Smiley", p_coil: "Főzőlap / Spirál", p_star: "Csillag",
 			layout: "Elrendezés", l_class: "Klasszikus", l_fbl: "Egy elöl jobb, egy hátul bal", l_bfl: "Egy hátul jobb, egy elöl bal", l_ceil: "Egy a mennyezeten", l_scat: "Szabályos mintában szétszórva", l_full_ring: "Gyűrűs elrendezés (5-7 kijelző)",
@@ -1759,6 +1759,7 @@
 			procStartJson: "Start Sequence (.json):",
 			procEndJson: "End Sequence (.json):",
 			procDefaultStart: "(Default Start)",
+			l_complex: "Complex: Rings + Star Displays (Quarters)",
 			procDefaultEnd: "(Default End)",
 			procStartBtn: "START PROCEDURAL SLIDE",
 			procJumpEnd: "JUMP TO SLIDE END (50 meters before the exit)",
@@ -2426,8 +2427,41 @@
 		}
 		return seg;
 	}
+	window.getComboConfig = function(seg) {
+		if (!seg.comboConfig) {
+			seg.comboConfig = {
+				ringSpacing: 0.70,
+				ringLedDensity: 64,
+				orangeStyle: 'morse',
+				orangeDashCount: 5,
+				orangeGapRatio: 0.25,
+				starPlacement: 'staggered',
+				starDiameter: 0.36,
+				starColor: 'multi',
+				animCombo: 'auto',
+				quarters: {
+					top:    { rings: true, stars: true,  ringRole: 'auto', starOffset: 0 },
+					right:  { rings: true, stars: true,  ringRole: 'auto', starOffset: 5 },
+					left:   { rings: true, stars: true,  ringRole: 'auto', starOffset: 11 },
+					bottom: { rings: true, stars: false, ringRole: 'auto', starOffset: 17 }
+				}
+			};
+		}
+		return seg.comboConfig;
+	};
+	window.updateComboCfg = function(segIdx, key, val) {
+		const cfg = window.getComboConfig(PARAMS.segments[segIdx]);
+		cfg[key] = val;
+		renderUI();
+	};
+	window.updateComboQuarter = function(segIdx, qKey, prop, val) {
+		const cfg = window.getComboConfig(PARAMS.segments[segIdx]);
+		cfg.quarters[qKey][prop] = val;
+		renderUI();
+	};
 	function getLightIntensity(lightType) {
 		switch(lightType) {
+			case 'complex_combo': return 0.9;
 			case 'dark': return 0.0;
 			case 'stars': case 'stars2': case 'dots': case 'jumpscare': return 0.15;
 			case 'floor_run': return 0.3;
@@ -3177,6 +3211,7 @@
 					<option value="custom_texture" ${seg.light === 'custom_texture' ? 'selected' : ''}>${tr('l_cust')}</option>
 					${seg.type === 'straight' ? `<option value="text" ${seg.light === 'text' ? 'selected' : ''}>${tr('l_text')}</option>` : ''}
 					<option value="tunnel_rings" ${seg.light === 'tunnel_rings' ? 'selected' : ''}>${tr('l_tunrings')}</option>
+					<option value="complex_combo" ${seg.light === 'complex_combo' ? 'selected' : ''}>${tr('l_complex')}</option>
 					${(seg.diameter >= 1.4) ? `<option value="star_rings" ${seg.light === 'star_rings' ? 'selected' : ''}>${tr('l_srings')}</option>` : ''}
 					<option value="dark" ${seg.light === 'dark' ? 'selected' : ''}>${tr('l_dark')}</option>
 				</select>
@@ -3285,6 +3320,103 @@
 						</label>
 					</div>
 				` : ''}
+				${seg.light === 'complex_combo' ? (() => {
+					const cfg = window.getComboConfig(seg);
+					const qLabels = { top: 'Felül (Mennyezet)', right: 'Jobb egyenlítő', left: 'Bal egyenlítő', bottom: 'Alul (Padló)' };
+					return `
+					<div style="background:#181224; padding:8px; margin-top:5px; border:1px solid #bb66ff; border-radius:4px;">
+						<label style="color:#ff88ff; font-weight:bold; margin-bottom:6px;">Komplex Fénykombináció Beállítások</label>
+						<label>Animáció-kombináció</label>
+						<select onchange="updateComboCfg(${i}, 'animCombo', this.value)">
+							<option value="auto" ${cfg.animCombo === 'auto' ? 'selected' : ''}>Automatikus (Minden kombináció váltakozva)</option>
+							<option value="call_response" ${cfg.animCombo === 'call_response' ? 'selected' : ''}>Gyűrű-Csillag Párbeszéd (Hullám-átadás)</option>
+							<option value="counter_spiral" ${cfg.animCombo === 'counter_spiral' ? 'selected' : ''}>Ellenirányú Dupla Spirál + Forgó Csillagok</option>
+							<option value="quarter_stage" ${cfg.animCombo === 'quarter_stage' ? 'selected' : ''}>Negyedenkénti Külön Színpad</option>
+							<option value="heartbeat_laser" ${cfg.animCombo === 'heartbeat_laser' ? 'selected' : ''}>Szívverés Gyűrűk + Lézer Csillagok</option>
+							<option value="vortex" ${cfg.animCombo === 'vortex' ? 'selected' : ''}>Sakktábla & Galaxis Örvény</option>
+						</select>
+						<div style="display:flex; gap:5px;">
+							<div style="flex:1;">
+								<label>Gyűrűtávolság (m)</label>
+								<input type="number" step="0.05" min="0.25" max="4.0" value="${cfg.ringSpacing}" onchange="updateComboCfg(${i}, 'ringSpacing', parseFloat(this.value))">
+							</div>
+							<div style="flex:1;">
+								<label>LED sűrűség (/kör)</label>
+								<input type="number" step="4" min="16" max="160" value="${cfg.ringLedDensity}" onchange="updateComboCfg(${i}, 'ringLedDensity', parseInt(this.value))">
+							</div>
+						</div>
+						<div style="display:flex; gap:5px;">
+							<div style="flex:1;">
+								<label>Narancs szaggatása</label>
+								<select onchange="updateComboCfg(${i}, 'orangeStyle', this.value)">
+									<option value="morse" ${cfg.orangeStyle === 'morse' ? 'selected' : ''}>Klasszikus (1-2-2-1)</option>
+									<option value="equal" ${cfg.orangeStyle === 'equal' ? 'selected' : ''}>Egyenletes</option>
+									<option value="dense" ${cfg.orangeStyle === 'dense' ? 'selected' : ''}>Sűrű szaggatott</option>
+									<option value="solid" ${cfg.orangeStyle === 'solid' ? 'selected' : ''}>Folytonos ív</option>
+								</select>
+							</div>
+							<div style="flex:1;">
+								<label>Darab / negyed</label>
+								<input type="number" min="1" max="12" value="${cfg.orangeDashCount}" onchange="updateComboCfg(${i}, 'orangeDashCount', parseInt(this.value))">
+							</div>
+						</div>
+						<label>Narancs hézagarány (0.0 – 0.7)</label>
+						<input type="number" step="0.05" min="0" max="0.7" value="${cfg.orangeGapRatio}" onchange="updateComboCfg(${i}, 'orangeGapRatio', parseFloat(this.value))">
+						<label style="color:#00e5ff; margin-top:6px;">Csillag Kijelzők Elhelyezése</label>
+						<select onchange="updateComboCfg(${i}, 'starPlacement', this.value)">
+							<option value="staggered" ${cfg.starPlacement === 'staggered' ? 'selected' : ''}>Váltakozó negyedek (gyűrűk között)</option>
+							<option value="between" ${cfg.starPlacement === 'between' ? 'selected' : ''}>Minden gyűrűközben (összes aktív negyed)</option>
+							<option value="free_scatter" ${cfg.starPlacement === 'free_scatter' ? 'selected' : ''}>Szabadon elszórva bárhol a gyűrűk között</option>
+							<option value="multi_per_quarter" ${cfg.starPlacement === 'multi_per_quarter' ? 'selected' : ''}>Dupla csillag negyedenként (többféle egyben)</option>
+						</select>
+						<div style="display:flex; gap:5px;">
+							<div style="flex:1;">
+								<label>Kijelző átmérő (m)</label>
+								<input type="number" step="0.05" min="0.14" max="0.60" value="${cfg.starDiameter}" onchange="updateComboCfg(${i}, 'starDiameter', parseFloat(this.value))">
+							</div>
+							<div style="flex:1;">
+								<label>Csillag LED szín</label>
+								<select onchange="updateComboCfg(${i}, 'starColor', this.value)">
+									<option value="multi" ${cfg.starColor === 'multi' ? 'selected' : ''}>Negyedenként más (Vegyes)</option>
+									<option value="#ff0000" ${cfg.starColor === '#ff0000' ? 'selected' : ''}>Vörös</option>
+									<option value="#00f0ff" ${cfg.starColor === '#00f0ff' ? 'selected' : ''}>Ciánkék</option>
+									<option value="#ffaa00" ${cfg.starColor === '#ffaa00' ? 'selected' : ''}>Arany / Narancs</option>
+									<option value="#ff007f" ${cfg.starColor === '#ff007f' ? 'selected' : ''}>Neon Pink</option>
+									<option value="#00ff66" ${cfg.starColor === '#00ff66' ? 'selected' : ''}>Smaragdzöld</option>
+									<option value="#ffffff" ${cfg.starColor === '#ffffff' ? 'selected' : ''}>Fehér</option>
+								</select>
+							</div>
+						</div>
+						<label style="color:#ffcc00; margin-top:6px;">Negyedenkénti Fényelosztás:</label>
+						${['top', 'right', 'left', 'bottom'].map(qKey => {
+							const q = cfg.quarters[qKey];
+							return `
+							<div style="background:#111; padding:5px; margin-bottom:4px; border-radius:3px; border-left:2px solid #bb66ff;">
+								<div style="font-size:11px; color:#ddd; font-weight:bold; margin-bottom:3px;">${qLabels[qKey]}</div>
+								<div style="display:flex; gap:8px; font-size:11px; align-items:center;">
+									<label style="display:inline-flex; align-items:center; margin:0; color:#ff9944; cursor:pointer;">
+										<input type="checkbox" style="width:auto; margin-right:3px; margin-bottom:0;" ${q.rings ? 'checked' : ''} onchange="updateComboQuarter(${i}, '${qKey}', 'rings', this.checked)"> Gyűrűk
+									</label>
+									<label style="display:inline-flex; align-items:center; margin:0; color:#00e5ff; cursor:pointer;">
+										<input type="checkbox" style="width:auto; margin-right:3px; margin-bottom:0;" ${q.stars ? 'checked' : ''} onchange="updateComboQuarter(${i}, '${qKey}', 'stars', this.checked)"> Csillagok
+									</label>
+								</div>
+								<div style="display:flex; gap:4px; margin-top:3px;">
+									<select style="flex:1; font-size:10px; margin:0;" onchange="updateComboQuarter(${i}, '${qKey}', 'ringRole', this.value)">
+										<option value="auto" ${q.ringRole === 'auto' ? 'selected' : ''}>Gyűrű: Auto</option>
+										<option value="wave" ${q.ringRole === 'wave' ? 'selected' : ''}>Gyűrű: Hullám</option>
+										<option value="spiral" ${q.ringRole === 'spiral' ? 'selected' : ''}>Gyűrű: Spirál</option>
+										<option value="fill" ${q.ringRole === 'fill' ? 'selected' : ''}>Gyűrű: Feltöltő</option>
+										<option value="chase" ${q.ringRole === 'chase' ? 'selected' : ''}>Gyűrű: Futófény</option>
+										<option value="checker" ${q.ringRole === 'checker' ? 'selected' : ''}>Gyűrű: Sakktábla</option>
+										<option value="solid" ${q.ringRole === 'solid' ? 'selected' : ''}>Gyűrű: Folyamatos</option>
+									</select>
+									<input type="number" min="0" max="31" title="Csillag program eltolás (0-31)" value="${q.starOffset || 0}" style="width:45px; font-size:10px; margin:0; text-align:center;" onchange="updateComboQuarter(${i}, '${qKey}', 'starOffset', parseInt(this.value) || 0)">
+								</div>
+							</div>`;
+						}).join('')}
+					</div>`;
+				})() : ''}
 				${seg.type === 'straight' ? 
 					`<label>${tr('lenM')}</label><input type="number" value="${seg.len}" onchange="updateSeg(${i}, 'len', parseFloat(this.value))">` :
 					`<label>${tr('radM')}</label><input type="number" value="${seg.radius}" onchange="updateSeg(${i}, 'radius', parseFloat(this.value))">
@@ -3300,6 +3432,9 @@
 		});
 	}
 	window.updateSeg = function(i, prop, val) {
+		if (prop === 'light' && val === 'complex_combo') {
+			window.getComboConfig(PARAMS.segments[i]);
+		}
         PARAMS.segments[i][prop] = val;
 		const straightOnlyLights = ['center_tris', 'water_curtain', 'text'];
 		const turnOnlyLights = ['turn_circles', 'turn_droplets', 'blacklight'];
@@ -4337,6 +4472,222 @@
 					}
 				}
 			}
+			else if (seg.light === 'complex_combo') {
+				const cfg = window.getComboConfig(seg);
+				const D = seg.diameter || 2.0;
+				const R_tube = D / 2;
+				const spacing = Math.max(0.25, parseFloat(cfg.ringSpacing) || 0.70);
+				const totalLedPerRing = Math.max(16, parseInt(cfg.ringLedDensity) || 64);
+				const ledsPerQuarter = Math.max(4, Math.round(totalLedPerRing / 4));
+				const gapRatio = Math.max(0, Math.min(0.75, parseFloat(cfg.orangeGapRatio) || 0.25));
+
+				const quarterAngles = {
+					right:  { start: -Math.PI * 0.25, end: Math.PI * 0.25,  center: 0 },
+					top:    { start: Math.PI * 0.25,  end: Math.PI * 0.75,  center: Math.PI * 0.5 },
+					left:   { start: Math.PI * 0.75,  end: Math.PI * 1.25,  center: Math.PI },
+					bottom: { start: Math.PI * 1.25,  end: Math.PI * 1.75,  center: Math.PI * 1.5 }
+				};
+				const qOrder = ['top', 'right', 'bottom', 'left'];
+				const qColors = { top: '#ff0000', right: '#00f0ff', left: '#ff007f', bottom: '#ffaa00' };
+
+				if (!targetGrp.userData.comboRings) targetGrp.userData.comboRings = [];
+				targetGrp.userData.comboConfig = cfg;
+
+				// 1. GYŰRŰK + SZAGGATOTT NARANCS FELÉPÍTÉSE NEGYEDENKÉNT
+				let ringIdx = 0;
+				const ringDistances = [];
+				for (let d = currentDist + spacing * 0.5; d < segEnd; d += spacing) {
+					if (d > totalLen) continue;
+					ringDistances.push(d);
+
+					const halfW = 0.01;
+					const T = getTangentAtDistance(d);
+					const tMinus = T.clone().multiplyScalar(-halfW);
+					const tPlus = T.clone().multiplyScalar(halfW);
+					const ringLedList = [];
+
+					qOrder.forEach((qKey) => {
+						const qCfg = cfg.quarters[qKey];
+						if (!qCfg || !qCfg.rings) return;
+
+						const qa = quarterAngles[qKey];
+						const qSpan = qa.end - qa.start;
+						let dashWeights = [];
+
+						if (cfg.orangeStyle === 'solid') {
+							dashWeights = [1];
+						} else if (cfg.orangeStyle === 'morse') {
+							dashWeights = [1, 2, 2, 1, 2, 2, 1];
+						} else {
+							const cnt = Math.max(1, (cfg.orangeStyle === 'dense' ? (cfg.orangeDashCount || 5) * 2 : (cfg.orangeDashCount || 5)));
+							for (let k = 0; k < cnt; k++) dashWeights.push(1);
+						}
+
+						const totalW = dashWeights.reduce((a, b) => a + b, 0);
+						const effectiveGapRatio = (cfg.orangeStyle === 'solid') ? 0 : gapRatio;
+						const numGaps = dashWeights.length;
+						const totalGapRad = qSpan * effectiveGapRatio;
+						const eachGapRad = numGaps > 0 ? (totalGapRad / numGaps) : 0;
+						const unitRad = (qSpan - totalGapRad) / totalW;
+
+						let curA = qa.start + eachGapRad * 0.5;
+						const dashSpans = [];
+
+						for (let di = 0; di < dashWeights.length; di++) {
+							const dRad = dashWeights[di] * unitRad;
+							const arcSteps = Math.max(2, Math.ceil(dRad / 0.08));
+							for (let s = 0; s < arcSteps; s++) {
+								const a1 = curA + (s / arcSteps) * dRad;
+								const a2 = curA + ((s + 1) / arcSteps) * dRad;
+								const p1 = getPointOnSlide(d, a1, 0.020, segIdx);
+								const p2 = getPointOnSlide(d, a2, 0.020, segIdx);
+								const v1 = p1.clone().add(tMinus), v2 = p2.clone().add(tMinus);
+								const v3 = p1.clone().add(tPlus), v4 = p2.clone().add(tPlus);
+								bgPositions.push(v1.x, v1.y, v1.z, v2.x, v2.y, v2.z, v3.x, v3.y, v3.z, v4.x, v4.y, v4.z);
+								bgIndices.push(bgIdxOffset, bgIdxOffset + 1, bgIdxOffset + 2, bgIdxOffset + 2, bgIdxOffset + 1, bgIdxOffset + 3);
+								bgIdxOffset += 4;
+							}
+							dashSpans.push({ aStart: curA, aLen: dRad });
+							curA += dRad + eachGapRad;
+						}
+
+						// LED-ek egyenletes elosztása az aktív narancs szakaszokon belül
+						const totalDashArc = dashSpans.reduce((acc, sp) => acc + sp.aLen, 0);
+						for (let li = 0; li < ledsPerQuarter; li++) {
+							const targetArc = ((li + 0.5) / ledsPerQuarter) * totalDashArc;
+							let acc = 0;
+							let ledAngle = qa.center;
+							for (let di = 0; di < dashSpans.length; di++) {
+								if (targetArc <= acc + dashSpans[di].aLen || di === dashSpans.length - 1) {
+									const localFrac = Math.max(0, Math.min(1, (targetArc - acc) / Math.max(0.0001, dashSpans[di].aLen)));
+									ledAngle = dashSpans[di].aStart + localFrac * dashSpans[di].aLen;
+									break;
+								}
+								acc += dashSpans[di].aLen;
+							}
+							const led = new THREE.Mesh(ledGeo, redMat);
+							led.position.copy(getPointOnSlide(d, ledAngle, 0.026, segIdx));
+							led.userData = {
+								quarter: qKey,
+								ringIdx: ringIdx,
+								ledIdx: li,
+								qTotal: ledsPerQuarter,
+								angle: ledAngle
+							};
+							addToSector(led);
+							ringLedList.push(led);
+						}
+					});
+
+					targetGrp.userData.comboRings.push(ringLedList);
+					ringIdx++;
+				}
+
+				// 2. CSILLAGOS KEREK LED KIJELZŐK ELHELYEZÉSE A GYŰRŰK KÖZÖTT
+				const getComboDisplayMat = (dispColor, qKey, progOffset) => {
+					const cacheKey = `combo_star_${dispColor}_${qKey}_${progOffset}`;
+					let displayData = sharedLedMaterials[cacheKey];
+					if (displayData) return displayData;
+
+					const canvas = document.createElement('canvas');
+					canvas.width = 512; canvas.height = 512;
+					const ctx = canvas.getContext('2d');
+					const texture = new THREE.CanvasTexture(canvas);
+					const mat = new THREE.MeshBasicMaterial({ map: texture, transparent: true, side: THREE.DoubleSide });
+
+					const dotCanvas = document.createElement('canvas');
+					dotCanvas.width = 32; dotCanvas.height = 32;
+					const dCtx = dotCanvas.getContext('2d');
+					dCtx.shadowBlur = window.LED_RADIUS * 3;
+					dCtx.shadowColor = dispColor;
+					dCtx.fillStyle = dispColor;
+					dCtx.beginPath(); dCtx.arc(16, 16, window.LED_RADIUS, 0, Math.PI * 2); dCtx.fill();
+					dCtx.shadowBlur = 0;
+					dCtx.fillStyle = (dispColor === '#ff0000') ? '#ff1a00' : '#ffffff';
+					dCtx.beginPath(); dCtx.arc(16, 16, window.LED_RADIUS * 0.55, 0, Math.PI * 2); dCtx.fill();
+
+					displayData = {
+						canvas: canvas, ctx: ctx, texture: texture, material: mat,
+						patternType: 'star', color: dispColor, physicalPos: qKey,
+						starType: 'large', isDouble: false, id: progOffset,
+						isComboStar: true, comboOffset: progOffset, comboQuarter: qKey,
+						lastCoilStep: -1, lastStarStep: -1, lastDrawTime: 0,
+						dotCanvas: dotCanvas, meshes: []
+					};
+					sharedLedMaterials[cacheKey] = displayData;
+					activeSharedLeds.push(displayData);
+					return displayData;
+				};
+
+				const placeComboStar = (dDisp, angDisp, radiusDisp, qKey, progOffset) => {
+					if (dDisp < currentDist + 0.1 || dDisp > segEnd - 0.1) return;
+					const dispCol = (cfg.starColor === 'multi') ? (qColors[qKey] || '#ff0000') : (cfg.starColor || '#ff0000');
+					const displayData = getComboDisplayMat(dispCol, qKey, progOffset);
+
+					const bgRadius = radiusDisp * (0.35 / 0.335);
+					const bgMesh = new THREE.Mesh(bendGeometryToSlide(new THREE.CircleGeometry(bgRadius, 28), dDisp, angDisp, 0.032), ledDisplayPanelMat);
+					const starMesh = new THREE.Mesh(bendGeometryToSlide(new THREE.CircleGeometry(radiusDisp, 28), dDisp, angDisp, 0.042), displayData.material);
+					displayData.meshes.push(starMesh);
+					addToSector(bgMesh);
+					addToSector(starMesh);
+				};
+
+				const tubeScale = Math.min(1.0, R_tube);
+				const userR = ((parseFloat(cfg.starDiameter) || 0.36) / 2) * tubeScale;
+				const maxFitR = Math.max(0.07, (spacing - 0.06) / 2);
+				const effR = Math.min(userR, maxFitR);
+
+				// Gyűrűközök közepének bejárása
+				const activeStarQuarters = qOrder.filter(qk => cfg.quarters[qk] && cfg.quarters[qk].stars);
+				const gapCount = Math.max(1, ringDistances.length - 1);
+
+				for (let gi = 0; gi < gapCount; gi++) {
+					const dPrev = (ringDistances.length > 0) ? ringDistances[gi] : currentDist;
+					const dNext = (gi + 1 < ringDistances.length) ? ringDistances[gi + 1] : segEnd;
+					const gapLen = dNext - dPrev;
+					const dMid = (dPrev + dNext) * 0.5;
+
+					if (cfg.starPlacement === 'staggered') {
+						const pairA = (gi % 2 === 0) ? ['top', 'bottom'] : ['right', 'left'];
+						pairA.forEach(qKey => {
+							const qCfg = cfg.quarters[qKey];
+							if (!qCfg || !qCfg.stars) return;
+							placeComboStar(dMid, quarterAngles[qKey].center, effR, qKey, qCfg.starOffset || 0);
+						});
+					} else if (cfg.starPlacement === 'between') {
+						activeStarQuarters.forEach(qKey => {
+							const qCfg = cfg.quarters[qKey];
+							placeComboStar(dMid, quarterAngles[qKey].center, effR, qKey, qCfg.starOffset || 0);
+						});
+					} else if (cfg.starPlacement === 'multi_per_quarter') {
+						// Egy negyeden belül 2 különböző csillag-kijelző + gyűrűk egyszerre!
+						activeStarQuarters.forEach(qKey => {
+							const qCfg = cfg.quarters[qKey];
+							const qc = quarterAngles[qKey].center;
+							const subR = Math.min(effR * 0.82, 0.17 * tubeScale);
+							placeComboStar(dMid, qc - 0.34, subR, qKey, qCfg.starOffset || 0);
+							placeComboStar(dMid, qc + 0.34, subR, qKey, ((qCfg.starOffset || 0) + 9) % 32);
+						});
+					} else if (cfg.starPlacement === 'free_scatter') {
+						// Szabadon elszórva bármely pozícióban a gyűrűk között
+						activeStarQuarters.forEach((qKey, qi) => {
+							const h = Math.sin((gi * 17.3 + qi * 31.7 + segIdx * 7.1) * 12.9898) * 43758.5453;
+							const r1 = h - Math.floor(h);
+							const h2 = Math.sin((gi * 43.1 + qi * 11.9 + segIdx * 19.3) * 78.233) * 43758.5453;
+							const r2 = h2 - Math.floor(h2);
+							if (r1 < 0.22) return; // Természetes szellős ritkítás
+
+							const qCfg = cfg.quarters[qKey];
+							const marginD = effR + 0.03;
+							const safeRange = Math.max(0, gapLen - 2 * marginD);
+							const dRand = dPrev + marginD + r1 * safeRange;
+							const angRand = quarterAngles[qKey].center + (r2 - 0.5) * 0.78;
+							const rRand = effR * (0.72 + 0.28 * r2);
+							placeComboStar(dRand, angRand, rRand, qKey, ((qCfg.starOffset || 0) + gi * 3) % 32);
+						});
+					}
+				}
+			} 
 			else if (seg.light === 'star_rings' && (seg.diameter || 2.0) >= 1.4) {
 				const D = seg.diameter || 2.0;
 				const R = D / 2;
@@ -5801,6 +6152,80 @@
 			}
 		}
 	}
+	// --- KOMPLEX NEGYEDES GYŰRŰ + CSILLAG KOREOGÁFIA VEZÉRLŐ ---
+	window.comboSyncState = { mode: 'call_response', beat: 0, wavePos: 0 };
+
+	function updateComboRings(delta, time) {
+		const comboModes = ['call_response', 'counter_spiral', 'quarter_stage', 'heartbeat_laser', 'vortex'];
+		const autoMode = comboModes[Math.floor(time / 10.0) % comboModes.length];
+		window.comboSyncState.beat = Math.sin(time * 3.2) * 0.5 + 0.5;
+		window.comboSyncState.wavePos = time * 4.5;
+
+		for (let g = 0; g < segmentGroups.length; g++) {
+			const grp = segmentGroups[g];
+			if (!grp || !grp.visible || !grp.userData.comboRings) continue;
+
+			const cfg = grp.userData.comboConfig;
+			const rings = grp.userData.comboRings;
+			const activeMode = (!cfg || cfg.animCombo === 'auto') ? autoMode : cfg.animCombo;
+			window.comboSyncState.mode = activeMode;
+
+			for (let r = 0; r < rings.length; r++) {
+				const ring = rings[r];
+				for (let i = 0; i < ring.length; i++) {
+					const led = ring[i];
+					const ud = led.userData;
+					const qCfg = cfg.quarters[ud.quarter];
+					const role = (qCfg && qCfg.ringRole && qCfg.ringRole !== 'auto') ? qCfg.ringRole : null;
+					const qIdx = ud.quarter === 'top' ? 0 : (ud.quarter === 'right' ? 1 : (ud.quarter === 'bottom' ? 2 : 3));
+					const u = ud.ledIdx / Math.max(1, ud.qTotal);
+
+					if (role) {
+						// Negyedre szabott egyedi gyűrű-viselkedés
+						if (role === 'solid') led.visible = true;
+						else if (role === 'wave') led.visible = ((r - Math.floor(time * 7)) % 5 + 5) % 5 < 2;
+						else if (role === 'spiral') led.visible = ((Math.floor(u * 8) + r - Math.floor(time * 8)) % 4 + 4) % 4 < 2;
+						else if (role === 'fill') {
+							const p = (time * 0.7) % 1.0;
+							const lim = p < 0.5 ? p * 2 : (1 - p) * 2;
+							led.visible = Math.abs(u - 0.5) * 2 < lim;
+						}
+						else if (role === 'chase') led.visible = ((ud.ledIdx - Math.floor(time * 12)) % 4 + 4) % 4 === 0;
+						else if (role === 'checker') led.visible = (((r + Math.floor(time * 3)) % 2) === (Math.floor(u * 4) % 2));
+						continue;
+					}
+
+					// Szinkronizált animáció-kombinációk
+					if (activeMode === 'call_response') {
+						const wave = ((r - time * 5.0) % 8 + 8) % 8;
+						led.visible = wave < 2.5 || ((r % 4 === 0) && Math.sin(u * Math.PI * 2 + time * 4) > 0.2);
+					} else if (activeMode === 'counter_spiral') {
+						const angNorm = ((ud.angle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) / (Math.PI * 2);
+						const sp1 = ((angNorm * 2 + r * 0.14 - time * 0.65) % 1.0 + 1.0) % 1.0 < 0.25;
+						const sp2 = ((angNorm * 2 - r * 0.14 + time * 0.65) % 1.0 + 1.0) % 1.0 < 0.25;
+						led.visible = sp1 || sp2;
+					} else if (activeMode === 'quarter_stage') {
+						if (qIdx === 0) { // Felül: szimmetrikus függöny
+							const f = Math.sin(time * 2.2) * 0.5 + 0.5;
+							led.visible = Math.abs(u - 0.5) * 2 < f;
+						} else if (qIdx === 1 || qIdx === 3) { // Egyenlítők: ellentétes üstökösök
+							const dir = (qIdx === 1) ? 1 : -1;
+							led.visible = ((r - Math.floor(time * 7 * dir)) % 6 + 6) % 6 < 2;
+						} else { // Alul: padlófény futás
+							led.visible = ((r - Math.floor(time * 10)) % 4 + 4) % 4 === 0;
+						}
+					} else if (activeMode === 'heartbeat_laser') {
+						const pulse = Math.abs(Math.sin(time * 2.8));
+						const ringDist = Math.abs((r % 6) - 2.5) / 2.5;
+						led.visible = ringDist <= pulse;
+					} else { // vortex
+						const chk = (((r + Math.floor(time * 4)) % 2) !== ((Math.floor(u * 4) + qIdx) % 2));
+						led.visible = chk && (Math.sin(r * 0.5 - time * 4) > -0.3);
+					}
+				}
+			}
+		}
+	}
 	const activeRingsRef = () => window.activeRings || allRings;
 	const ledSteps = {
         1: [
@@ -6645,6 +7070,7 @@
 			}
 		};
 		updateStarProgram(delta, time);
+		updateComboRings(delta, time);
 		updateVirtualStovetopProgram(delta, time);
 		activeSharedLeds.forEach(disp => {
 			let isAnyVisible = false;
@@ -6740,7 +7166,10 @@
 				ctx.restore();
 			} else if (effectivePattern === 'star' || effectivePattern === 'star7') {
 				const isFixed7 = (effectivePattern === 'star7');
-				const maxStarR = (effectiveStarType === 'small') ? 198 : 238;
+				const syncScale = (disp.isComboStar && window.comboSyncState && (window.comboSyncState.mode === 'heartbeat_laser' || window.comboSyncState.mode === 'call_response'))
+					? (0.90 + window.comboSyncState.beat * 0.12)
+					: 1.0;
+				const maxStarR = ((effectiveStarType === 'small') ? 198 : 238) * syncScale;
 				const t = time;
 				const pt = starAnimState.progTime; // 0..10 mp között az adott programon belül
 
@@ -6782,7 +7211,8 @@
 
 				const pointSeq = [4, 5, 6, 7, 8, 9, 10, 9, 8, 7, 6, 5];
 				const slowPts = (secPerChange = 2.5, offset = 0) => isFixed7 ? 7 : pointSeq[(Math.floor(t / secPerChange) + offset) % pointSeq.length];
-				const prog = starAnimState.progIdx;
+				const comboShift = disp.isComboStar ? (disp.comboOffset || 0) : 0;
+				const prog = (starAnimState.progIdx + comboShift) % STAR_TOTAL_PROGRAMS
 
 				switch (prog) {
 					// === A MEGLÉVŐ 7 PROGRAM LASSÍTOTT, JÓL KÖVETHETŐ VERZIÓI ===
